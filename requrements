@@ -1,0 +1,13 @@
+python3 --version
+sudo apt update
+sudo apt install python3 -y
+
+pip3 --version
+sudo apt install python3-pip -y
+
+
+pip3 install Flask
+pip3 install Flask Requests
+
+curl --version
+sudo apt install curl -y
