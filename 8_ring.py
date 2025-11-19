@@ -1,6 +1,4 @@
-# ============================================================
-#   RING ELECTION ALGORITHM — COMBINED FAILURE & NEW JOIN
-# ============================================================
+
 
 class Process:
     def __init__(self, pid):
@@ -40,18 +38,14 @@ class RingElection:
                 return i
         return -1
 
-    # -------------------------------------------
-    # Simulate crash
-    # -------------------------------------------
+   
     def crash(self, pid):
         p = self.find(pid)
         p.alive = False
         p.leader = False
         print(f"\n*** CRASH: Process {pid} is now DOWN ***")
 
-    # -------------------------------------------
-    # Election Algorithm (prints list at each hop)
-    # -------------------------------------------
+   
     def start_election(self, initiator_id):
         print(f"\nELECTION STARTED by Process {initiator_id}")
 
@@ -83,9 +77,7 @@ class RingElection:
 
         self.announce_leader(new_leader)
 
-    # -------------------------------------------
-    # Announce leader across ring
-    # -------------------------------------------
+   
     def announce_leader(self, leader_id):
         print("\n--- COORDINATOR MESSAGE ROUND ---")
 
@@ -102,9 +94,7 @@ class RingElection:
 
         print(f"\nFINAL LEADER = Process {leader_id}")
 
-    # -------------------------------------------
-    # NEW PROCESS JOINS → Automatically starts election
-    # -------------------------------------------
+    
     def join(self, new_pid):
         print(f"\n+++ NEW PROCESS JOINED: {new_pid} +++")
 
@@ -118,9 +108,7 @@ class RingElection:
         print(f"Process {new_pid} auto-starts election after joining!")
         self.start_election(new_pid)
 
-    # -------------------------------------------
-    # Combined Simulation
-    # -------------------------------------------
+   
     def simulate(self):
         self.print_ring()
 
@@ -139,9 +127,8 @@ class RingElection:
         self.print_ring()
 
 
-# ============================================================
 # MAIN DRIVER
-# ============================================================
+
 if __name__ == "__main__":
     sim = RingElection(n=5)
     sim.simulate()

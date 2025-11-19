@@ -82,22 +82,3 @@ if __name__ == "__main__":
     start_server()
 
 
-# sudo apt update
-# sudo apt upgrade -y
-
-# sudo apt install python3 python3-pip -y
-
-
-# termianl 1:
-
-# python3 server.py
-
-
-# terminal 2:
-# python3 client.py
-
-# UPPER hello world
-# LOWER HI THERE
-# REVERSE apple
-# COUNT this is a test message
-# TITLE welcome to networking

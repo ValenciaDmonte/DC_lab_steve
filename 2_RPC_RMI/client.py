@@ -8,9 +8,8 @@ import time
 
 proxy = ServerProxy("http://localhost:8000/", allow_none=True)
 
-# =====================================
 # Code Snippet Sent to Server for Execution
-# =====================================
+
 CODE = textwrap.dedent("""
 print("=== Remote Code Execution Started ===")
 
@@ -53,6 +52,6 @@ time.sleep(0.5)
 
 response = proxy.execute(CODE)
 
-print("========== SERVER RESPONSE ==========")
+print(" SERVER RESPONSE")
 print(json.dumps(response, indent=4))
-print("=====================================")
+print("")

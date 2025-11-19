@@ -1,46 +1,7 @@
-"""
-Q1: Distributed Banking System Simulation
------------------------------------------
-
-A distributed banking application runs across multiple servers,
-each responsible for handling a set of customers.
-
-If the primary server crashes, a new leader server must be elected
-using an Election Algorithm (here: Bully Algorithm).
-
-The leader is responsible for:
-- synchronizing account balances (replication to other servers)
-- ensuring clock synchronization between servers to maintain transaction ordering.
-
-This simulation shows:
-- Leader election after a crash
-- Simple monitoring for leader failure
-- Clock synchronization using Lamport Logical Clocks
-- Clients performing transactions consistently before and after leader election
-
-Clock Synchronization (which and why?):
----------------------------------------
-We use LAMPORT LOGICAL CLOCKS because:
-- We only care about the ORDER of transactions, not real-world timestamps.
-- Physical clock sync (NTP, etc.) is complex and still approximate.
-- Lamport clocks are simple and guarantee a consistent global order of events
-  when combined with a tie-breaker (e.g., leader/server ID).
-- Commonly used in distributed systems for ordering (e.g., distributed logs, databases).
-
-Communication:
---------------
-In a real system, servers would use REST APIs / RPC / WebSockets.
-Here, for simplicity, inter-server communication is simulated using
-DIRECT METHOD CALLS (can be explained as a form of RPC in viva).
-"""
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple, Optional
 
-
-# ============================================================
-#  LAMPORT LOGICAL CLOCK
-# ============================================================
 
 class LamportClock:
     def __init__(self):
@@ -60,10 +21,6 @@ class LamportClock:
         return f"L({self.time})"
 
 
-# ============================================================
-#  TRANSACTION DATA
-# ============================================================
-
 @dataclass
 class Transaction:
     account_id: str
@@ -74,9 +31,9 @@ class Transaction:
     # timestamp = (Lamport time, leader_id)
 
 
-# ============================================================
+
 #  SERVER CLASS
-# ============================================================
+
 
 @dataclass
 class Server:
@@ -94,7 +51,7 @@ class Server:
         return (f"Server(id={self.server_id}, pr={self.priority}, "
                 f"{role}, {status}, clock={self.clock})")
 
-    # ---------------- Banking Operations -------------------
+    # Banking Operations 
 
     def _apply_to_state(self, tx: Transaction, validate: bool) -> bool:
         """
@@ -194,7 +151,7 @@ class Server:
         # Leader processes transaction and broadcasts
         leader.apply_transaction_as_leader(tx, all_servers)
 
-    # -------------- Monitoring Algorithm -------------------
+    #  Monitoring Algorithm
 
     def check_leader(self, leader: Optional["Server"]) -> bool:
         """
@@ -208,17 +165,12 @@ class Server:
         return True
 
 
-# ============================================================
+
 #  BULLY ELECTION ALGORITHM
-# ============================================================
 
 def bully_election(servers: List[Server], caller_id: int) -> Optional[Server]:
     """
     Simple Bully Algorithm:
-    - Caller suspects leader is down and starts election.
-    - Caller checks for higher-priority servers that are alive.
-    - If none, caller becomes leader.
-    - Otherwise, the highest-priority alive server becomes leader.
     """
     caller = next(s for s in servers if s.server_id == caller_id)
 
@@ -260,23 +212,20 @@ def bully_election(servers: List[Server], caller_id: int) -> Optional[Server]:
     return new_leader
 
 
-# ============================================================
+
 #  UTILITY: PRINT SYSTEM STATE
-# ============================================================
 
 def print_system_state(servers: List[Server]):
-    print("\n================ SYSTEM STATE ================")
+    print("\nSYSTEM STATE")
     for s in servers:
         print(s)
         print(f"   Accounts: {s.accounts}")
         print(
             f"   Log: {[(t.account_id, t.amount, t.timestamp) for t in s.global_log]}")
-    print("==============================================\n")
+    print("\n")
 
 
-# ============================================================
 #  INITIAL ACCOUNT SYNCHRONIZATION (LEADER REPLICATION)
-# ============================================================
 
 def synchronize_accounts(servers: List[Server], leader: Server):
     """
@@ -295,9 +244,7 @@ def synchronize_accounts(servers: List[Server], leader: Server):
     print("[SYNC] All servers now share replicated account state:", merged)
 
 
-# ============================================================
-#  MAIN SIMULATION (DEMO FOR LAB)
-# ============================================================
+#  MAIN SIMULATION
 
 def main():
     # Step 1: Create servers with different initial accounts
@@ -320,7 +267,7 @@ def main():
     synchronize_accounts(servers, leader)
     print_system_state(servers)
 
-    # ----------------- BEFORE LEADER CRASH -----------------
+    # BEFORE LEADER CRASH
 
     # Client1 deposits +50 into A via Server 1
     tx1 = Transaction(account_id="A", amount=+50,
@@ -334,7 +281,7 @@ def main():
 
     print_system_state(servers)
 
-    # ----------------- LEADER CRASH -----------------
+    # LEADER CRASH
 
     print(f"\n[CRASH] Leader Server {leader.server_id} has CRASHED!")
     leader.is_alive = False
@@ -346,7 +293,7 @@ def main():
 
     print_system_state(servers)
 
-    # ----------------- AFTER LEADER CRASH (NEW LEADER) -----------------
+    #AFTER LEADER CRASH (NEW LEADER)
 
     # Client3 deposits +200 into C via Server 3
     tx3 = Transaction(account_id="C", amount=+200,
@@ -360,16 +307,16 @@ def main():
 
     print_system_state(servers)
 
-    # ----------------- GLOBAL ORDERED LOG (FROM LEADER VIEW) -----------------
+    #  GLOBAL ORDERED LOG (FROM LEADER VIEW)
 
-    print("========= GLOBAL TRANSACTION LOG (from current leader) =========")
+    print(" GLOBAL TRANSACTION LOG (from current leader) ")
     # Sort by (LamportTime, LeaderID) to show total order
     ordered_log = sorted(leader.global_log, key=lambda t: t.timestamp)
     for t in ordered_log:
         print(f"TS={t.timestamp}, Account={t.account_id}, "
               f"Amount={t.amount}, Client={t.client_name}, "
               f"OriginServer={t.origin_server_id}")
-    print("=================================================================")
+    print("")
 
 
 if __name__ == "__main__":

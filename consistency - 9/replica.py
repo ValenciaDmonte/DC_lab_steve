@@ -1,43 +1,23 @@
 #!/usr/bin/env python3
-"""
-replica.py
-
-Run:
-  python replica.py --port 5000 --name replica-0 --peers http://localhost:5001,http://localhost:5002
-
-Endpoints:
-- GET  /get/<key>
-- POST /eventual_put  (json: {"key":"k","value":"v","delay":seconds})
-- POST /strong_put    (json: {"key":"k","value":"v"})
-- POST /accept_put    (json: {"key":"k","value":"v","version":n})
-- GET  /status
-
-This is a simple educational server demonstrating:
-- eventual consistency via delayed async propagation
-- strong consistency via synchronous replication to all peers
-"""
-
 from flask import Flask, request, jsonify
-import argparse
 import threading
 import time
 import requests
 
 app = Flask(__name__)
 
-# In-memory store and versions
+# In-memory store
 store = {}
 versions = {}
 lock = threading.Lock()
 
 NODE_NAME = None
-PEERS = []           # list of peer base URLs
-GLOBAL_VERSION = 0   # local monotonic version counter used by coordinator
+PEERS = []
+GLOBAL_VERSION = 0
 REQUEST_TIMEOUT = 3.0
 
 
 def apply_put_local(key, value, version):
-    """Apply a write locally using Last-Writer-Wins by version number."""
     with lock:
         cur_v = versions.get(key, 0)
         if version >= cur_v:
@@ -50,45 +30,23 @@ def apply_put_local(key, value, version):
 @app.route("/get/<key>", methods=["GET"])
 def get_key(key):
     with lock:
-        v = versions.get(key, 0)
         val = store.get(key, None)
-    return jsonify({"node": NODE_NAME, "key": key, "value": val, "version": v}), 200
-
-
-@app.route("/status", methods=["GET"])
-def status():
-    with lock:
-        s = dict(store)
-        vs = dict(versions)
-    return jsonify({"node": NODE_NAME, "store": s, "versions": vs, "peers": PEERS}), 200
+        v = versions.get(key, 0)
+    return jsonify({"node": NODE_NAME, "key": key, "value": val, "version": v})
 
 
 @app.route("/accept_put", methods=["POST"])
 def accept_put():
-    """
-    Peers call this to apply a write:
-    Body: {"key":"k","value":"v","version":n}
-    """
     data = request.get_json(force=True)
     key = data["key"]
     value = data["value"]
     version = int(data["version"])
-    accepted = apply_put_local(key, value, version)
-    with lock:
-        cur_version = versions.get(key, 0)
-    return jsonify({"accepted": accepted, "node": NODE_NAME, "key": key, "version": cur_version}), 200
+    apply_put_local(key, value, version)
+    return jsonify({"accepted": True, "node": NODE_NAME, "key": key, "version": versions[key]})
 
 
 @app.route("/eventual_put", methods=["POST"])
 def eventual_put():
-    """
-    Async (eventual) write:
-    Body: {"key":"k","value":"v","delay": seconds (optional)}
-    Behavior:
-     - increment local GLOBAL_VERSION
-     - write locally
-     - spawn background thread to propagate after delay to peers
-    """
     global GLOBAL_VERSION
     data = request.get_json(force=True)
     key = data["key"]
@@ -106,31 +64,23 @@ def eventual_put():
         for peer in PEERS:
             try:
                 requests.post(f"{peer}/accept_put",
-                              json={"key": key, "value": value,
-                                    "version": version},
+                              json={"key": key, "value": value, "version": version},
                               timeout=REQUEST_TIMEOUT)
-            except Exception as e:
-                print(f"[{NODE_NAME}] Eventual propagate -> failed to {peer}: {e}")
-        print(f"[{NODE_NAME}] Eventual propagation complete for {key} v={version}")
+            except:
+                pass
+        print(f"[{NODE_NAME}] Propagated update for key={key}")
 
-    t = threading.Thread(target=propagate, daemon=True)
-    t.start()
+    threading.Thread(target=propagate, daemon=True).start()
 
-    return jsonify({"result": "written_locally", "node": NODE_NAME, "key": key,
-                    "version": version, "propagate_after_s": delay, "peers": PEERS}), 200
+    return jsonify({
+        "result": "eventual_write_ok",
+        "local_version": version,
+        "propagate_after_sec": delay
+    })
 
 
 @app.route("/strong_put", methods=["POST"])
 def strong_put():
-    """
-    Strong write (synchronous replication):
-    Body: {"key":"k","value":"v"}
-    Behavior:
-      - increment GLOBAL_VERSION
-      - apply to self
-      - synchronously send accept_put to all peers
-      - if any peer fails -> return error (no commit)
-    """
     global GLOBAL_VERSION
     data = request.get_json(force=True)
     key = data["key"]
@@ -140,40 +90,41 @@ def strong_put():
         GLOBAL_VERSION += 1
         version = GLOBAL_VERSION
 
-    # apply locally
     apply_put_local(key, value, version)
 
-    errors = []
+    # Sync write
     for peer in PEERS:
         try:
-            resp = requests.post(f"{peer}/accept_put",
-                                 json={"key": key, "value": value,
-                                       "version": version},
-                                 timeout=REQUEST_TIMEOUT)
-            if resp.status_code != 200:
-                errors.append((peer, resp.status_code))
+            requests.post(f"{peer}/accept_put",
+                          json={"key": key, "value": value, "version": version},
+                          timeout=REQUEST_TIMEOUT)
         except Exception as e:
-            errors.append((peer, str(e)))
+            return jsonify({"result": "failed", "peer_error": str(e)}), 500
 
-    if errors:
-        return jsonify({"result": "failed", "reason": "peer_errors", "errors": errors}), 500
+    return jsonify({"result": "strong_write_ok", "version": version})
 
-    return jsonify({"result": "committed", "node": NODE_NAME, "key": key, "version": version}), 200
+
+@app.route("/status", methods=["GET"])
+def status():
+    with lock:
+        return jsonify({
+            "node": NODE_NAME,
+            "store": store,
+            "versions": versions,
+            "peers": PEERS
+        })
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--name", type=str, required=True)
-    parser.add_argument("--peers", type=str, default="")
-    parser.add_argument("--timeout", type=float, default=3.0)
-    args = parser.parse_args()
+    print("=== Distributed Key-Value Replica ===")
+    PORT = int(input("Enter port number (e.g., 5000): "))
+    NODE_NAME = input("Enter replica name (e.g., replica-0): ")
 
-    NODE_NAME = args.name
-    REQUEST_TIMEOUT = args.timeout
-    if args.peers.strip():
-        PEERS = [p.strip().rstrip("/")
-                 for p in args.peers.split(",") if p.strip()]
+    p = input("Enter peers (comma-separated URLs) or leave empty: ")
+    PEERS = [x.strip() for x in p.split(",") if x.strip()]
 
-    print(f"Starting node {NODE_NAME} on port {args.port}, peers={PEERS}")
-    app.run(host="0.0.0.0", port=args.port, threaded=True)
+    print(f"\nStarting {NODE_NAME} on port {PORT}")
+    print(f"Peers = {PEERS}")
+    
+
+    app.run(host="0.0.0.0", port=PORT, threaded=True)

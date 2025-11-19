@@ -1,0 +1,8 @@
+2025-11-20 00:17:34,548 [INFO] === RCE Server Started (Windows Mode) ===
+2025-11-20 00:17:34,548 [INFO] Server listening on port 8000 (Windows Mode, no sandbox)
+2025-11-20 00:18:18,007 [INFO] Received execution request.
+2025-11-20 00:18:18,014 [INFO] Completed request e228ef05-b736-4666-b0f1-9924fed97125
+2025-11-20 00:20:24,290 [INFO] === RCE Server Started (Windows Mode) ===
+2025-11-20 00:20:24,291 [INFO] Server listening on port 8000 (Windows Mode, no sandbox)
+2025-11-20 00:20:30,419 [INFO] Received execution request.
+2025-11-20 00:20:30,485 [INFO] Completed request 4ced683e-1ecb-41aa-8f2c-5aca11bccc58

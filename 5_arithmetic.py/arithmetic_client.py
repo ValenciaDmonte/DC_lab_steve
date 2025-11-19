@@ -2,9 +2,9 @@ import xmlrpc.client
 
 proxy = xmlrpc.client.ServerProxy("http://localhost:8000/")
 
-print("=======================================")
+
 print("   Distributed Arithmetic RPC Client   ")
-print("=======================================\n")
+
 
 print("Available remote operations:")
 help_data = proxy.help()

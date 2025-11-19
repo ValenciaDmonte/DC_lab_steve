@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# API Key Manager using Multi-threading (Final Clean Version)
+# API Key Manager using Multi-threading 
 
 import threading
 import uuid
@@ -9,13 +9,13 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-# ---------------- CONFIG ----------------
+# CONFIG
 KEY_LIFETIME = timedelta(minutes=5)      # Delete key if no keepalive for 5 min
 # Auto-release blocked key after 60 sec
 BLOCK_TIMEOUT = timedelta(seconds=60)
 SWEEP_INTERVAL = 5                       # Background checker runs every 5 sec
 
-# ---------------- STORAGE ----------------
+#  STORAGE
 keys = {}       # { key: {status, created_at, last_keepalive, blocked_at} }
 lock = threading.Lock()
 
@@ -27,7 +27,7 @@ def now():
 def iso(t):
     return t.isoformat() + "Z"
 
-# ---------------- KEY FUNCTIONS ----------------
+# KEY FUNCTIONS 
 
 
 def create_key():
@@ -73,7 +73,7 @@ def unblock_key(k):
         entry["blocked_at"] = None
         return entry, "done"
 
-# ---------------- BACKGROUND SWEEPER ----------------
+#BACKGROUND SWEEPER
 
 
 def sweeper(stop_event):
@@ -105,7 +105,7 @@ def sweeper(stop_event):
 stop_event = threading.Event()
 threading.Thread(target=sweeper, args=(stop_event,), daemon=True).start()
 
-# ---------------- ENDPOINTS ----------------
+#ENDPOINTS
 
 
 @app.route("/create", methods=["POST"])
@@ -165,14 +165,13 @@ def http_list():
         return jsonify(keys)
 
 
-# ---------------- MAIN ----------------
+#MAIN
 if __name__ == "__main__":
     print("Server started on http://0.0.0.0:5000")
     app.run(host="0.0.0.0", port=5000, threaded=True)
 
 
 # sudo apt update
-
 # python3 --version
 # pip3 --version
 
